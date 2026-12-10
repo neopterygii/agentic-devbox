@@ -51,8 +51,10 @@ echo "== agent sandbox"
 if bwrap --unshare-all --share-net --ro-bind / / --dev /dev --bind /proc /proc true 2>/tmp/bwrap.err; then
   ok "bubblewrap can create a sandbox (user, pid, mount namespaces)"
 else
-  warn "bubblewrap can't create a sandbox: $(head -n1 /tmp/bwrap.err)"
-  warn "  check that compose.yaml loads seccomp-userns.json; on Ubuntu 24.04+ hosts see docs/lessons.md (AppArmor)"
+  # SMOKE_STRICT=1 (used in CI) makes this a failure instead of a warning.
+  if [ "${SMOKE_STRICT:-0}" = 1 ]; then sandbox_msg=bad; else sandbox_msg=warn; fi
+  "$sandbox_msg" "bubblewrap can't create a sandbox: $(head -n1 /tmp/bwrap.err)"
+  warn "  check that compose.yaml loads seccomp-userns.json; on Ubuntu hosts add compose.apparmor.yaml (docs/lessons.md)"
 fi
 # A sandbox that mounts a FRESH /proc is refused inside Docker (its masked /proc
 # paths block it). Sandboxes that need one fail closed; see docs/lessons.md.

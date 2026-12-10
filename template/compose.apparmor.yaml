@@ -1,0 +1,11 @@
+# Optional overlay for hosts that restrict unprivileged user namespaces with
+# AppArmor: Ubuntu 23.10 and later, including 24.04. There, agent sandboxes
+# (bubblewrap) fail with "Failed to make / slave: Permission denied" even with
+# seccomp-userns.json. This runs only the devbox container without Docker's
+# AppArmor profile; seccomp, dropped capabilities and the rest still apply.
+# Check your host: sysctl kernel.apparmor_restrict_unprivileged_userns (1 = restricted).
+# Enable it with COMPOSE_FILE in .env.
+services:
+  devbox:
+    security_opt:
+      - apparmor=unconfined

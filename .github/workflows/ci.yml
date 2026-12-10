@@ -13,7 +13,7 @@ jobs:
   lint:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: shellcheck
         run: |
           shellcheck template/devbox template/entrypoint.sh template/smoke-test.sh template/devbox-drift
@@ -38,15 +38,20 @@ jobs:
       run:
         working-directory: template
     steps:
-      - uses: actions/checkout@v4
-      - name: Configure
-        run: cp .env.example .env
+      - uses: actions/checkout@v7
+      - name: Host AppArmor user-namespace restriction
+        run: sysctl kernel.apparmor_restrict_unprivileged_userns || true
+      - name: Configure (runners are Ubuntu 24.04, so use the AppArmor overlay)
+        run: |
+          cp .env.example .env
+          echo 'COMPOSE_FILE=compose.yaml:compose.apparmor.yaml' >> .env
+          docker compose config | grep -A3 security_opt
       - name: Build and start
         run: ./devbox up
       - name: Wait for the entrypoint
         run: timeout 60 bash -c 'until docker compose logs devbox | grep -q "\[devbox\] ready"; do sleep 1; done'
       - name: Smoke test
-        run: docker compose exec -T devbox smoke-test.sh
+        run: docker compose exec -T -e SMOKE_STRICT=1 devbox smoke-test.sh
       - name: Home survives a recreate
         run: |
           docker compose exec -T devbox bash -c 'echo kept > ~/persist-check'
