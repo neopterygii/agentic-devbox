@@ -1,0 +1,33 @@
+# Your devbox. Settings come from .env (copy .env.example to .env first).
+name: devbox
+
+services:
+  devbox:
+    build:
+      context: .
+      args:
+        USERNAME: ${DEVBOX_USER:-dev}
+        INSTALL_TAILSCALE: ${INSTALL_TAILSCALE:-true}
+    image: devbox:local
+    hostname: ${DEVBOX_HOSTNAME:-devbox}
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-Etc/UTC}
+      DEVBOX_TAILSCALE: ${DEVBOX_TAILSCALE:-false}
+      TS_AUTHKEY: ${TS_AUTHKEY:-}
+      TS_HOSTNAME: ${DEVBOX_HOSTNAME:-devbox}
+    # Docker's default seccomp profile plus the user-namespace syscalls that
+    # bubblewrap (Claude Code's sandbox) needs. No extra capabilities.
+    # See docs/lessons.md before swapping this for "unconfined" or --privileged.
+    security_opt:
+      - seccomp=./seccomp-userns.json
+    # Sized for a 4 GB Raspberry Pi; raise these on a bigger host.
+    mem_limit: ${DEVBOX_MEM_LIMIT:-3g}
+    pids_limit: 4096
+    # No ports published: get in with `./devbox shell`, or over Tailscale SSH.
+    volumes:
+      # The ONLY thing that persists: your work, logins and ~/.local/bin tools.
+      - home:/home/${DEVBOX_USER:-dev}
+
+volumes:
+  home:

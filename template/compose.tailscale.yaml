@@ -1,0 +1,9 @@
+# Optional overlay: a real TUN device for Tailscale, so the whole container
+# gets tailnet networking (plain ssh, MagicDNS to other devices), not just
+# inbound Tailscale SSH. Enable it with COMPOSE_FILE in .env.
+services:
+  devbox:
+    devices:
+      - /dev/net/tun
+    cap_add:
+      - NET_ADMIN

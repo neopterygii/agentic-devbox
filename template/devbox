@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# Helper for the devbox. Run from this folder: ./devbox <command>
+set -euo pipefail
+cd "$(dirname "$0")"
+
+usage() {
+  cat <<'EOF'
+usage: ./devbox <command>
+
+  build      build the image (uses the layer cache)
+  up         start the container (builds first if needed)
+  shell      open a shell inside it
+  smoke      run the smoke test inside it
+  drift      list hand-installed tools a recreate would lose
+  logs       follow the container's logs
+  down       stop and remove the container (the home volume stays)
+  rebuild    pull a fresh base image, rebuild, recreate, smoke test
+  backup     stop, archive the home volume to ./backups/, start again
+  restore F  replace the home volume with backup file F (asks first)
+EOF
+}
+
+[ -f .env ] || { echo "no .env here: cp .env.example .env, then edit it" >&2; exit 1; }
+user="$(sed -n 's/^DEVBOX_USER=//p' .env)"; user="${user:-dev}"
+
+dc() { docker compose "$@"; }
+# Runs a throwaway container as root with the home volume at /home/$user and
+# ./backups at /backup. Root so it can read files Tailscale wrote as root.
+volume_run() {
+  mkdir -p backups
+  dc run --rm --no-deps --user 0 --entrypoint "$1" -v "$PWD/backups:/backup" devbox "${@:2}"
+}
+
+case "${1:-}" in
+  build)   dc build ;;
+  up)      dc up -d --build ;;
+  shell)   dc exec devbox bash -l ;;
+  smoke)   dc exec devbox smoke-test.sh ;;
+  drift)   dc exec devbox devbox-drift ;;
+  logs)    dc logs -f ;;
+  down)    dc down ;;
+  rebuild)
+    dc build --pull
+    dc up -d --force-recreate
+    sleep 3
+    dc exec devbox smoke-test.sh ;;
+  backup)
+    file="home-$(date +%Y%m%d-%H%M%S).tar.gz"
+    dc stop
+    volume_run tar -czf "/backup/$file" -C "/home/$user" .
+    dc start
+    echo "backed up to backups/$file" ;;
+  restore)
+    src="${2:?usage: ./devbox restore backups/home-YYYYMMDD-HHMMSS.tar.gz}"
+    [ -f "$src" ] || { echo "no such file: $src" >&2; exit 1; }
+    case "$(realpath "$src")" in "$PWD/backups/"*) ;; *) echo "put the backup in ./backups/ first" >&2; exit 1 ;; esac
+    read -r -p "This REPLACES everything in the home volume with $src. Type yes: " ok
+    [ "$ok" = yes ] || { echo "cancelled"; exit 1; }
+    dc stop
+    # shellcheck disable=SC2016  # $1/$2 expand inside the container's sh
+    volume_run sh -c 'find "$1" -mindepth 1 -delete && tar -xzf "/backup/$2" -C "$1"' \
+      restore "/home/$user" "$(basename "$src")"
+    dc start
+    echo "restored from $src" ;;
+  *) usage; exit 1 ;;
+esac

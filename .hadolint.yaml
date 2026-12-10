@@ -1,0 +1,4 @@
+ignored:
+  # apt packages are deliberately unpinned: a rebuild with --pull takes
+  # Ubuntu's current security updates. Downloaded tools are pinned via ARG.
+  - DL3008

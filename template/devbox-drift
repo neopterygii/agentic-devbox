@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# List what changed since the image was built:
+#  - system installs (apt, /usr/local/bin, global npm) that a recreate will DELETE:
+#    move them into the Dockerfile if you want to keep them;
+#  - tools in ~/.local/bin, which persist but aren't in the Dockerfile:
+#    fine if intentional (Claude Code lives there).
+set -euo pipefail
+base=/usr/share/devbox
+found=0
+
+section() { # section <title> <baseline file> <current list>
+  local extra
+  extra="$(comm -13 "$2" <(printf '%s\n' "$3" | sed '/^$/d' | sort -u))"
+  if [ -n "$extra" ]; then
+    printf '%s\n' "$1"
+    # shellcheck disable=SC2001
+    sed 's/^/  /' <<<"$extra"
+    found=1
+  fi
+}
+
+section "apt packages added since build (lost on recreate):" \
+  "$base/apt-manual" "$(apt-mark showmanual)"
+section "/usr/local/bin entries added since build (lost on recreate):" \
+  "$base/local-bin" "$(find /usr/local/bin -maxdepth 1)"
+section "global npm packages added since build (lost on recreate):" \
+  "$base/npm-global" "$(npm ls -g --depth=0 --parseable 2>/dev/null || true)"
+
+if [ -d "$HOME/.local/bin" ] && [ -n "$(ls -A "$HOME/.local/bin")" ]; then
+  echo "in ~/.local/bin (kept on the volume, not in the Dockerfile):"
+  find "$HOME/.local/bin" -mindepth 1 -maxdepth 1 -printf '  %f\n' | sort
+fi
+
+if [ "$found" -eq 0 ]; then echo "no system drift: a recreate loses nothing you installed"; fi
