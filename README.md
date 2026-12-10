@@ -75,6 +75,13 @@ tailnet with Tailscale SSH: `ssh dev@devbox` from any of your devices. Nothing
 is published on the LAN. Your tailnet's access policy needs an SSH rule that
 lets you in. The default policy allows your own devices.
 
+## Ubuntu hosts
+
+On Ubuntu 23.10 and later, AppArmor blocks the user namespaces that agent
+sandboxes need. Install the small profile in `template/apparmor/` and enable
+`compose.apparmor.yaml`. The details, and why `apparmor=unconfined` isn't
+enough, are in [docs/lessons.md](docs/lessons.md#5-agent-sandboxes-need-user-namespaces-not-privileges).
+
 ## Docs
 
 - [docs/lessons.md](docs/lessons.md): the design rules and the failures behind them
@@ -86,8 +93,8 @@ lets you in. The default policy allows your own devices.
 
 | Host | Arch | Status |
 |---|---|---|
-| GitHub Actions `ubuntu-24.04` | amd64 | CI on every push |
-| GitHub Actions `ubuntu-24.04-arm` | arm64 | CI on every push |
+| GitHub Actions `ubuntu-24.04` | amd64 | CI on every push (with the AppArmor profile) |
+| GitHub Actions `ubuntu-24.04-arm` | arm64 | CI on every push (with the AppArmor profile) |
 | Docker 29 on an x86 home server | amd64 | Built, smoke-tested, recreate and backup checked |
 | Raspberry Pi 400, Raspberry Pi OS 64-bit | arm64 | Not yet: please report |
 

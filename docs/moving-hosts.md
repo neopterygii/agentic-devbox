@@ -24,7 +24,10 @@ mkdir -p backups && mv ~/home-*.tar.gz backups/
 ./devbox smoke
 ```
 
-Raise `DEVBOX_MEM_LIMIT` in `.env` to suit the bigger machine.
+Raise `DEVBOX_MEM_LIMIT` in `.env` to suit the bigger machine. If the new host
+runs Ubuntu 23.10 or later, install the AppArmor profile and overlay as well
+(see the "Ubuntu hosts" section of the README). Otherwise the smoke test will
+warn that the sandbox can't start.
 
 ## Things that come along, and things that don't
 

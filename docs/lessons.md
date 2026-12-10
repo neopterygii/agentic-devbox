@@ -81,11 +81,33 @@ refuse to run rather than running unsandboxed. The smoke test reports this as
 sandbox hasn't been checked yet. If you test it, try a sandboxed command in
 Claude Code and report back.
 
-**On Ubuntu 24.04+ hosts:** Ubuntu also restricts unprivileged user namespaces
-with AppArmor (`sysctl kernel.apparmor_restrict_unprivileged_userns`). If the
-smoke test's sandbox check warns on an Ubuntu host but passed on the Pi, check
-that setting first. This hasn't been verified on every host yet, so please
-report what you find.
+**On Ubuntu 23.10+ hosts (including 24.04):** Ubuntu also restricts
+unprivileged user namespaces with AppArmor. Check with
+`sysctl kernel.apparmor_restrict_unprivileged_userns`: `1` means restricted.
+There, the sandbox fails even with the seccomp profile
+(`bwrap: Failed to make / slave: Permission denied`).
+
+- `security_opt: apparmor=unconfined` does **not** fix it. The restriction
+  targets unconfined processes, so the error only changes to
+  `setting up uid map: Permission denied`.
+- What works is Ubuntu's own pattern for browsers: a profile that is
+  unconfined but explicitly allowed to create user namespaces.
+  `template/apparmor/devbox-userns` is that profile, and
+  `compose.apparmor.yaml` applies it to the devbox container only:
+
+  ```sh
+  sudo cp apparmor/devbox-userns /etc/apparmor.d/devbox-userns
+  sudo apparmor_parser -r /etc/apparmor.d/devbox-userns
+  # then in .env:  COMPOSE_FILE=compose.yaml:compose.apparmor.yaml
+  ./devbox up && ./devbox smoke
+  ```
+
+- Avoid the host-wide alternative, `sysctl kernel.apparmor_restrict_unprivileged_userns=0`:
+  it lifts the restriction for every process on the machine.
+
+CI runs on Ubuntu 24.04 runners with this profile and fails if the sandbox
+can't start. Raspberry Pi OS doesn't enable AppArmor by default, so the Pi
+shouldn't need the profile. Its smoke test will tell you.
 
 ## 6. Keep Tailscale state on the volume
 
